@@ -1,0 +1,256 @@
+-- Jump Confirmation Script with Fly Option
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local isFrozen = false
+local confirmationVisible = false
+
+-- Create GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "JumpConfirmationGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Confirmation Frame (hidden by default)
+local confirmFrame = Instance.new("Frame")
+confirmFrame.Size = UDim2.new(0, 300, 0, 180)
+confirmFrame.Position = UDim2.new(0.5, -150, 0.5, -90)
+confirmFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+confirmFrame.BorderSizePixel = 0
+confirmFrame.Visible = false
+confirmFrame.Parent = screenGui
+
+local confirmCorner = Instance.new("UICorner")
+confirmCorner.CornerRadius = UDim.new(0, 15)
+confirmCorner.Parent = confirmFrame
+
+-- Title
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -40, 0, 40)
+titleLabel.Position = UDim2.new(0, 20, 0, 15)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Are you sure to jump?"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextSize = 20
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Parent = confirmFrame
+
+-- Description
+local descLabel = Instance.new("TextLabel")
+descLabel.Size = UDim2.new(1, -40, 0, 30)
+descLabel.Position = UDim2.new(0, 20, 0, 55)
+descLabel.BackgroundTransparency = 1
+descLabel.Text = "Choose your action:"
+descLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+descLabel.TextSize = 14
+descLabel.Font = Enum.Font.Gotham
+descLabel.Parent = confirmFrame
+
+-- Jump Button
+local jumpButton = Instance.new("TextButton")
+jumpButton.Size = UDim2.new(1, -40, 0, 35)
+jumpButton.Position = UDim2.new(0, 20, 0, 95)
+jumpButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+jumpButton.Text = "JUMP"
+jumpButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+jumpButton.TextSize = 16
+jumpButton.Font = Enum.Font.GothamBold
+jumpButton.Parent = confirmFrame
+
+local jumpCorner = Instance.new("UICorner")
+jumpCorner.CornerRadius = UDim.new(0, 8)
+jumpCorner.Parent = jumpButton
+
+-- Fly Button
+local flyButton = Instance.new("TextButton")
+flyButton.Size = UDim2.new(1, -40, 0, 35)
+flyButton.Position = UDim2.new(0, 20, 0, 135)
+flyButton.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+flyButton.Text = "Sorry, i would like to fly"
+flyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyButton.TextSize = 16
+flyButton.Font = Enum.Font.GothamBold
+flyButton.Parent = confirmFrame
+
+local flyCorner = Instance.new("UICorner")
+flyCorner.CornerRadius = UDim.new(0, 8)
+flyCorner.Parent = flyButton
+
+-- Freeze character function
+local function freezeCharacter()
+	isFrozen = true
+	confirmationVisible = true
+	
+	-- Disable humanoid movement
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+	
+	-- Anchor root part
+	rootPart.Anchored = true
+	
+	-- Show confirmation GUI
+	confirmFrame.Visible = true
+	
+	print("Character frozen! Waiting for confirmation...")
+end
+
+-- Unfreeze character function
+local function unfreezeCharacter()
+	isFrozen = false
+	confirmationVisible = false
+	
+	-- Re-enable humanoid movement
+	humanoid.WalkSpeed = 16
+	humanoid.JumpPower = 50
+	humanoid.JumpHeight = 7.2
+	
+	-- Unanchor root part
+	rootPart.Anchored = false
+	
+	-- Hide confirmation GUI
+	confirmFrame.Visible = false
+	
+	print("Character unfrozen!")
+end
+
+-- Jump action
+local function performJump()
+	print("Performing jump!")
+	unfreezeCharacter()
+	task.wait(0.05)
+	humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+end
+
+-- Fly action (fling to sky)
+local function performFly()
+	print("LAUNCHING TO THE SKY!")
+	unfreezeCharacter()
+	task.wait(0.05)
+	
+	-- Create massive upward velocity
+	local bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(100000000000, 100000000000, 100000000000)
+	bodyVelocity.Velocity = Vector3.new(0, 10000, 0) -- Shoot up at 500 speed
+	bodyVelocity.Parent = rootPart
+	
+	-- Add some rotation for effect
+	local bodyAngularVelocity = Instance.new("BodyAngularVelocity")
+	bodyAngularVelocity.MaxTorque = Vector3.new(10000000000, 10000000000, 10000000000)
+	bodyAngularVelocity.AngularVelocity = Vector3.new(
+		math.random(-100, 100),
+		math.random(-100, 100),
+		math.random(-100, 100)
+	)
+	bodyAngularVelocity.Parent = rootPart
+	
+	-- Remove after 3 seconds
+	task.wait(3)
+	bodyVelocity:Destroy()
+	bodyAngularVelocity:Destroy()
+end
+
+-- Check if character is on ground
+local function isOnGround()
+	local rayOrigin = rootPart.Position
+	local rayDirection = Vector3.new(0, -5, 0)
+	
+	local raycastParams = RaycastParams.new()
+	raycastParams.FilterDescendantsInstances = {character}
+	raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+	
+	local rayResult = workspace:Raycast(rayOrigin, rayDirection, raycastParams)
+	
+	-- Also check humanoid state
+	local state = humanoid:GetState()
+	local groundedStates = {
+		Enum.HumanoidStateType.Running,
+		Enum.HumanoidStateType.RunningNoPhysics,
+		Enum.HumanoidStateType.Landed,
+		Enum.HumanoidStateType.StrafingNoPhysics
+	}
+	
+	local isGroundedState = false
+	for _, groundState in ipairs(groundedStates) do
+		if state == groundState then
+			isGroundedState = true
+			break
+		end
+	end
+	
+	return (rayResult ~= nil) or isGroundedState
+end
+
+-- Listen for jump input
+UserInputService.JumpRequest:Connect(function()
+	if not isFrozen and isOnGround() then
+		print("Jump requested! Freezing character...")
+		freezeCharacter()
+	elseif not isOnGround() then
+		print("Not on ground! Can't jump.")
+	else
+		print("Already frozen, ignoring jump request")
+	end
+end)
+
+-- Alternative: Listen for spacebar
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	
+	if input.KeyCode == Enum.KeyCode.Space and not isFrozen and isOnGround() then
+		print("Spacebar pressed! Freezing character...")
+		freezeCharacter()
+	elseif input.KeyCode == Enum.KeyCode.Space and not isOnGround() then
+		print("Can't jump in mid-air!")
+	end
+end)
+
+-- Button handlers
+jumpButton.MouseButton1Click:Connect(function()
+	print("Jump button clicked!")
+	performJump()
+end)
+
+flyButton.MouseButton1Click:Connect(function()
+	print("Fly button clicked!")
+	performFly()
+end)
+
+-- Hover effects for buttons
+jumpButton.MouseEnter:Connect(function()
+	jumpButton.BackgroundColor3 = Color3.fromRGB(70, 220, 70)
+end)
+
+jumpButton.MouseLeave:Connect(function()
+	jumpButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+end)
+
+flyButton.MouseEnter:Connect(function()
+	flyButton.BackgroundColor3 = Color3.fromRGB(120, 170, 255)
+end)
+
+flyButton.MouseLeave:Connect(function()
+	flyButton.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+end)
+
+-- Character respawn handling
+player.CharacterAdded:Connect(function(newCharacter)
+	character = newCharacter
+	humanoid = character:WaitForChild("Humanoid")
+	rootPart = character:WaitForChild("HumanoidRootPart")
+	
+	-- Reset states
+	isFrozen = false
+	confirmationVisible = false
+	confirmFrame.Visible = false
+	
+	print("Character respawned! Script reloaded.")
+end)
+
+print("Jump Confirmation Script Loaded!")
+print("Press SPACE to freeze and see jump options!")
